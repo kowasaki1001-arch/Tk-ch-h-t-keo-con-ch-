@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dầu Ô Li U Trong Lớp</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a0f; font-family: -apple-system, 'Segoe UI', sans-serif; user-select: none; }
+  #canvas-wrap { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 20;
+    background: radial-gradient(circle at 50% 40%, rgba(20,10,5,0.78), rgba(0,0,0,0.96));
+    transition: opacity .5s ease;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    color: #ffd166; font-size: clamp(1.5rem, 6vw, 2.8rem); letter-spacing: 2px;
+    text-shadow: 0 0 20px rgba(255,180,50,.6), 0 4px 0 #7a4a00;
+    text-align: center; margin-bottom: 10px; animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+  #overlay p { color: #ccc; font-size: .95rem; margin-bottom: 26px; text-align: center; padding: 0 24px; }
+  .btn {
+    cursor: pointer; border: none; outline: none;
+    font-weight: 800; letter-spacing: 1px;
+    border-radius: 999px; padding: 15px 40px;
+    font-size: 1.05rem; color: #1a0a00;
+    background: linear-gradient(180deg, #ffe08a, #f5a623 60%, #c97400);
+    box-shadow: 0 6px 0 #7a4400, 0 12px 30px rgba(245,166,35,.45);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active { transform: translateY(5px); box-shadow: 0 1px 0 #7a4400, 0 4px 12px rgba(245,166,35,.4); }
+  #hud {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 15; display: flex; gap: 10px; opacity: 0; transition: opacity .4s;
+    pointer-events: none;
+  }
+  #hud.show { opacity: 1; pointer-events: auto; }
+  .chip {
+    background: rgba(0,0,0,.55); border: 1px solid rgba(255,209,102,.5);
+    color: #ffd166; font-size: .78rem; font-weight: 700;
+    padding: 8px 14px; border-radius: 999px; backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  #sniffBtn {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    z-index: 15; opacity: 0; transition: opacity .4s;
+    pointer-events: none;
+  }
+  #sniffBtn.show { opacity: 1; pointer-events: auto; }
+  #sharePanel {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,.82); backdrop-filter: blur(6px);
+  }
+  #sharePanel.open { display: flex; }
+  .share-card {
+    width: min(92vw, 420px); background: #16161f;
+    border: 1px solid rgba(255,209,102,.35); border-radius: 20px;
+    padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.8);
+  }
+  .share-card h2 { color: #ffd166; font-size: 1.15rem; margin-bottom: 14px; }
+  .share-card input {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #333;
+    background: #0e0e15; color: #eee; font-size: .85rem; margin-bottom: 14px;
+  }
+  .share-row { display: flex; gap: 10px; }
+  .share-row button { flex: 1; padding: 12px; border-radius: 12px; border: none; cursor: pointer; font-weight: 700; font-size: .85rem; }
+  .copy-btn { background: #ffd166; color: #1a0a00; }
+  .close-btn { background: #2a2a38; color: #ccc; }
+  #caption {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+    z-index: 16; color: #ffe08a; font-weight: 800; font-size: 1rem;
+    text-shadow: 0 0 12px rgba(245,166,35,.8); opacity: 0; transition: opacity .3s;
+    pointer-events: none; text-align: center; padding: 0 20px;
+  }
+  #caption.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"><canvas id="scene"></canvas></div>
+<div id="overlay">
+  <h1>DẦU Ô LI U TRONG LỚP</h1>
+  <p>Ngồi trong lớp nhìn gái xong làm một hơi dầu ô liu... bấm thử coi.</p>
+  <button class="btn" id="startBtn">HÍT PHÁT NÀO 🔥</button>
+</div>
+<div id="hud">
+  <div class="chip" id="shareChip">🔗 Chia sẻ</div>
+  <div class="chip" id="muteChip">🔊 Âm thanh</div>
+</div>
+<div id="caption"></div>
+<button class="btn" id="sniffBtn">HÍT TIẾP 💨</button>
+<div id="sharePanel">
+  <div class="share-card">
+    <h2>Gửi link troll cho bạn bè</h2>
+    <input id="shareUrl" readonly>
+    <div class="share-row">
+      <button class="copy-btn" id="copyBtn">Copy link</button>
+      <button class="close-btn" id="closeShare">Đóng</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  let audioCtx = null, muted = false;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playSniff() {
+    if (muted || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    const bufSize = audioCtx.sampleRate * 0.95;
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.sin(Math.PI * i / bufSize);
+      data[i] = (Math.random() * 2 - 1) * env * env;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(800, t);
+    filter.frequency.exponentialRampToValueAtTime(2300, t + 0.5);
+    filter.frequency.exponentialRampToValueAtTime(500, t + 0.95);
+    filter.Q.value = 1.8;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.5, t + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    src.connect(filter).connect(gain).connect(audioCtx.destination);
+    src.start(t);
+  }
+  function playBliss() {
+    if (muted || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, t + i * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.18, t + i * 0.08 + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.08 + 0.9);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t + i * 0.08); osc.stop(t + i * 0.08 + 1);
+    });
+  }
+  const canvas = document.getElementById('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0a0a0f, 0.04);
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.7, 4.6);
+  camera.lookAt(0, 1.4, 0);
+  const key = new THREE.SpotLight(0xffe0b0, 2.2, 20, Math.PI / 5, 0.4, 1.2);
+  key.position.set(2.5, 5.5, 3.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key);
+  const rim = new THREE.PointLight(0xff8c42, 1.6, 12); rim.position.set(-3, 2.6, -2); scene.add(rim);
+  const fill = new THREE.PointLight(0x4477ff, 0.6, 14); fill.position.set(3, 1.2, 2); scene.add(fill);
+  scene.add(new THREE.AmbientLight(0x2a2a3a, 0.9));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshStandardMaterial({ color: 0x15151c, roughness: 0.9, metalness: 0.1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const person = new THREE.Group(); scene.add(person);
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0a878, roughness: 0.62 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2a3a5a, roughness: 0.8 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.85 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.9 });
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.3 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.4 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111118, roughness: 0.7 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.65, 6, 16), shirtMat);
+  torso.position.y = 1.32; torso.castShadow = true; person.add(torso);
+  const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.18, 6, 16), pantsMat);
+  hips.position.y = 0.82; hips.castShadow = true; person.add(hips);
+  function makeLeg(side) {
+    const g = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 5, 12), pantsMat);
+    upper.position.y = -0.28; upper.castShadow = true; g.add(upper);
+    const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.42, 5, 12), pantsMat);
+    lower.position.y = -0.82; lower.castShadow = true; g.add(lower);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.36), shoeMat);
+    foot.position.set(0, -1.12, 0.08); foot.castShadow = true; g.add(foot);
+    g.position.set(side * 0.2, 0.9, 0); return g;
+  }
+  const legL = makeLeg(-1), legR = makeLeg(1); person.add(legL, legR);
+  function makeArm(side) {
+    const g = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.38, 5, 10), shirtMat);
+    upper.position.y = -0.22; upper.castShadow = true; g.add(upper);
+    const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.38, 5, 10), skinMat);
+    lower.position.y = -0.66; lower.castShadow = true; g.add(lower);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), skinMat);
+    hand.position.y = -0.92; hand.scale.set(1, 0.85, 1.1); hand.castShadow = true; g.add(hand);
+    g.position.set(side * 0.52, 1.62, 0); g.rotation.z = side * 0.18; return g;
+  }
+  const armL = makeArm(-1), armR = makeArm(1); person.add(armL, armR);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.2, 12), skinMat);
+  neck.position.y = 1.95; neck.castShadow = true; person.add(neck);
+  const head = new THREE.Group(); head.position.y = 2.25; person.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 20), skinMat);
+  skull.scale.set(0.95, 1.08, 0.95); skull.castShadow = true; head.add(skull);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.y = 0.03; hair.scale.set(0.98, 1.05, 0.98); hair.castShadow = true; head.add(hair);
+  function makeEye(side) {
+    const g = new THREE.Group();
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), eyeWhiteMat);
+    white.scale.set(1, 0.7, 0.6); g.add(white);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), irisMat);
+    iris.position.z = 0.04; g.add(iris);
+    g.position.set(side * 0.12, 0.04, 0.27); return g;
+  }
+  const eyeL = makeEye(-1), eyeR = makeEye(1); head.add(eyeL, eyeR);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4a1a1a, roughness: 0.6 }));
+  mouth.position.set(0, -0.12, 0.28); mouth.scale.set(1.3, 0.5, 0.4); head.add(mouth);
+  const bottle = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.34, 16), new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.32, metalness: 0.1 }));
+  body.castShadow = true; bottle.add(body);
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.087, 0.097, 0.14, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xf5f0d8, roughness: 0.7 }));
+  bottle.add(label);
+  const neckB = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.32 }));
+  neckB.position.y = 0.22; bottle.add(neckB);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.5 }));
+  cap.position.y = 0.3; bottle.add(cap);
+  armR.add(bottle); bottle.position.set(0, -0.98, 0.05);
+  let sniffAnim = 0, started = false, time = 0;
+  const sniffBtn = document.getElementById('sniffBtn');
+  const hud = document.getElementById('hud');
+  const overlay = document.getElementById('overlay');
+  const caption = document.getElementById('caption');
+  function showCaption(txt, ms = 2200) {
+    caption.textContent = txt;
+    caption.classList.add('show');
+    clearTimeout(showCaption._t);
+    showCaption._t = setTimeout(() => caption.classList.remove('show'), ms);
+  }
+  function triggerSniff() {
+    if (!started) return;
+    sniffAnim = 1;
+    playSniff();
+    setTimeout(() => {
+      playBliss();
+      showCaption('PHÊ VL ÔNG ƠI... NGỒI DẬY ĐÁNH SĨ GÁI NÀO 😵‍💫');
+    }, 650);
+  }
+  document.getElementById('startBtn').addEventListener('click', () => {
+    initAudio(); started = true;
+    overlay.classList.add('hidden');
+    setTimeout(() => { hud.classList.add('show'); sniffBtn.classList.add('show'); }, 400);
+    setTimeout(triggerSniff, 600);
+  });
+  sniffBtn.addEventListener('click', triggerSniff);
+  document.getElementById('muteChip').addEventListener('click', (e) => {
+    muted = !muted; e.target.textContent = muted ? '🔇 Tắt' : '🔊 Âm thanh';
+  });
+  document.getElementById('shareChip').addEventListener('click', () => {
+    document.getElementById('shareUrl').value = window.location.href;
+    document.getElementById('sharePanel').classList.add('open');
+  });
+  document.getElementById('closeShare').addEventListener('click', () => document.getElementById('sharePanel').classList.remove('open'));
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const inp = document.getElementById('shareUrl'); inp.select(); document.execCommand('copy');
+    document.getElementById('copyBtn').textContent = 'Đã copy!';
+    setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy link', 1200);
+  });
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  function animate() {
+    requestAnimationFrame(animate);
+    time += 0.016;
+    if (sniffAnim > 0) {
+      sniffAnim -= 0.012;
+      const p = 1 - Math.max(sniffAnim, 0);
+      armR.rotation.x = -2.45 * Math.sin(p * Math.PI);
+      armR.rotation.z = 0.18 - 0.38 * Math.sin(p * Math.PI);
+      cap.position.y = 0.3 + 0.5 * Math.sin(Math.min(p * 3, Math.PI));
+      cap.position.z = 0.25 * Math.sin(Math.min(p * 3, Math.PI));
+      head.rotation.x = -0.38 * Math.sin(p * Math.PI);
+      head.rotation.z = Math.sin(p * Math.PI * 3) * 0.09;
+      person.rotation.z = Math.sin(time * 6.5) * 0.07 * Math.sin(p * Math.PI);
+      eyeL.scale.y = eyeR.scale.y = 0.35 + 0.65 * Math.abs(Math.cos(p * Math.PI * 2));
+      mouth.scale.y = 0.5 + 0.55 * Math.sin(p * Math.PI * 2);
+    } else {
+      armR.rotation.x *= 0.92; armR.rotation.z = 0.18;
+      head.rotation.x *= 0.92; head.rotation.z *= 0.92;
+      person.rotation.z *= 0.9;
+      eyeL.scale.y = eyeR.scale.y = 1; mouth.scale.y = 0.5;
+      person.position.y = Math.sin(time * 1.8) * 0.015;
+      armL.rotation.x = Math.sin(time * 1.5) * 0.08;
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
